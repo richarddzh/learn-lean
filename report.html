@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>勾股定理 · Lean 4 证明手册</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf9f5;color:#162e38;font:17px/1.85 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1020px;margin:auto;padding:24px clamp(18px,5vw,52px) 72px}
+nav,header,.row{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+nav{padding:10px 0 18px;border-bottom:1px solid #becfca;font-size:14px}
+a,b,summary,.label{color:#00695e}a{text-underline-offset:4px}
+nav strong,.label{font:700 13px/1.6 monospace;letter-spacing:.1em}
+header{padding:36px 0 18px}header>div,figure{flex:1 1 320px;min-width:0}
+h1,h2,h3{line-height:1.4;margin:10px 0 16px}h1{font-size:clamp(38px,6vw,64px);letter-spacing:.04em}
+h2{font-size:27px}h3{font-size:20px}p{margin:10px 0 16px}
+.formula{font:italic 36px Georgia,serif;color:#00695e;margin:20px 0}
+figure{margin:0;background:#edf4ef;border-radius:16px;padding:14px 20px}
+svg{display:block;width:100%;font:italic 17px Georgia,serif;fill:#193848}
+figcaption,small{font-size:14px;color:#415961}
+button{font:inherit;background:white;color:#00695e;border:1px solid #91b3aa;border-radius:6px;padding:2px 12px;cursor:pointer}
+button[aria-pressed=true]{color:white;background:#00695e}
+output{display:block;font:600 15px/2 monospace;margin-top:8px}
+section{border-top:1px solid #becfca;margin-top:32px;padding-top:28px}
+code,pre{font:15px/1.7 Consolas,"Cambria Math",monospace;overflow-wrap:anywhere}
+code{color:#005f56;background:#e5efeb;padding:2px 4px;border-radius:4px}
+pre{white-space:pre-wrap;background:#132e3b;color:#ecf7f4;padding:18px;border-radius:10px}
+article{border-left:3px solid #77ab9e;padding-left:20px;margin:28px 0}
+article pre{margin:8px 0}.goal{background:#e6efe9;color:#163f39}
+summary{cursor:pointer;font-weight:600}
+@media print{body{background:white;font-size:11pt}main{padding:0}nav,button{display:none}pre,.goal{color:black;background:white;border:1px solid #bbb;font-size:10pt}article,figure,pre{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<nav><strong>LEAN 4　/　几何证明</strong><span><a href="#source">源码</a>　<a href="#steps">逐步推导</a>　<a href="#run">本地运行</a></span></nav>
+<header>
+<div>
+<span class="label">01　/　PYTHAGORAS</span>
+<h1>勾股定理</h1>
+<div class="formula">c² = a² + b²</div>
+<p>在三角形 AOB 中，若 O 处的夹角为 90°，则斜边 AB 的平方等于两条直角边 OA、OB 的平方和。</p>
+<p>证明的关键在于展开 AB 的长度平方。展开式里有一项取决于两条边的夹角。直角条件恰好让这一项等于零。</p>
+<small>Lean 4.37.1　·　Mathlib v4.37.1　·　已通过 Lean 检查</small>
+</div>
+<figure>
+<svg viewBox="0 0 360 218" role="img" aria-label="三角形 AOB，OA 长 4，OB 长 3，夹角可切换">
+<defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#cfdfd8"/></pattern></defs>
+<rect width="360" height="218" fill="url(#grid)"/>
+<path id="legs" d="M96 24L96 168H288" fill="#d5eae2" stroke="#00766a" stroke-width="3"/>
+<path id="hyp" d="M96 24L288 168" stroke="#ad5024" stroke-width="3"/>
+<path id="mark" d="M96 149H115V168" stroke="#00766a" stroke-width="2" fill="none"/>
+<text x="78" y="187">O</text><text x="296" y="174">A</text><text id="B" x="90" y="17">B</text>
+<text x="167" y="193">a = 4</text><text id="b" x="45" y="99">b = 3</text>
+<text id="c" x="200" y="85" fill="#9b431b">c = 5</text>
+</svg>
+<figcaption>
+<div class="row">∠AOB <span><button aria-pressed="false">60°</button> <button aria-pressed="true">90°</button> <button aria-pressed="false">120°</button></span></div>
+<output aria-live="polite">c² = 16 + 9 − 0 = 25</output>
+保持两条边长不变，切换夹角，观察交叉项的变化。图中数值只用于演示。
+</figcaption>
+</figure>
+</header>
+<section>
+<span class="label">02　/　数学思路</span>
+<h2>把三条边写成两个向量</h2>
+<p>记 <b>u = A − O</b>、<b>v = B − O</b>。从 B 出发，先退回 O，再走到 A，位移就是 −v + u。因此 BA 的长度为 ‖u − v‖，与 AB 的长度相同。双竖线表示向量的长度，⟪u, v⟫ 表示实内积。</p>
+<pre class="goal">c² = ‖u − v‖²
+   = ⟪u − v, u − v⟫
+   = ⟪u, u⟫ − ⟪u, v⟫ − ⟪v, u⟫ + ⟪v, v⟫
+   = ‖u‖² − 2 ⟪u, v⟫ + ‖v‖²
+   = a² + b²</pre>
+<p>前两次展开分别用了长度平方与自身内积的关系、内积的分配律。实内积满足对称性，所以两个交叉项合并为 −2 ⟪u, v⟫。到这里还没有用到直角条件。</p>
+<p>对于非零向量，⟪u, v⟫ = ‖u‖ ‖v‖ cos θ。直角的余弦为零，因此最后一步可以删去交叉项。比如图中 θ = 60° 时，内积是 4 × 3 × ½ = 6，边 AB 的长度平方为 25 − 12 = 13。这个差值说明了直角假设的作用。</p>
+</section>
+<section id="source">
+<span class="label">03　/　LEAN 源码</span>
+<h2>先读定理声明，再读证明</h2>
+<p>下面是 <a href="Pythagoras.lean">Pythagoras.lean</a> 的完整内容。先找到 <code>public theorem</code>，读到 <code>:= by</code> 为止。这部分写明了 Lean 要检查的命题。</p>
+<pre id="lean">module
+
+public import Mathlib.Geometry.Euclidean.Angle.Unoriented.Affine
+
+open Real InnerProductGeometry
+open scoped EuclideanGeometry RealInnerProductSpace
+
+namespace LearnLean
+
+variable {V : Type*} [NormedAddCommGroup V] [InnerProductSpace ℝ V]
+
+public theorem pythagoras (A O B : V) (h : ∠ A O B = π / 2) :
+    dist A B ^ 2 = dist A O ^ 2 + dist B O ^ 2 := by
+  have hperp : ⟪A - O, B - O⟫ = 0 :=
+    (inner_eq_zero_iff_angle_eq_pi_div_two (A - O) (B - O)).mpr h
+  rw [dist_eq_norm, dist_eq_norm, dist_eq_norm]
+  rw [← sub_sub_sub_cancel_right A B O]
+  rw [norm_sub_sq_real]
+  rw [hperp, mul_zero, sub_zero]
+
+end LearnLean
+
+#print axioms LearnLean.pythagoras</pre>
+<p><code>module</code> 启用模块系统，<code>public import</code> 引入并公开 Mathlib 中的角度定义及相关依赖。<code>open</code> 允许使用简短名称，<code>open scoped</code> 启用 ∠ 和 ⟪·, ·⟫ 等记号。<code>namespace</code> 给定理加上前缀 <code>LearnLean</code>。</p>
+<p><code>{V : Type*}</code> 是隐式参数。方括号要求 Lean 找到相应的 typeclass 实例，使 V 支持向量加减、长度以及与长度相容的实内积。通常的欧氏平面满足这些条件。证明没有使用坐标或维数，因此也适用于更高维的实内积空间。</p>
+<p><code>(A O B : V)</code> 给出任意三个点，<code>(h : ∠ A O B = π / 2)</code> 给出名为 h 的证明，表示中间的点 O 是直角顶点。冒号后的等式是结论。<code>dist A B</code> 表示两点距离，<code>^ 2</code> 表示平方。</p>
+<p><b>边界情况：</b>Mathlib 约定当 A = O 或 B = O 时，这里的角为 π/2。此时一条边长为零，等式依然成立。因此 Lean 声明没有另加三点互异的条件。</p>
+</section>
+<section id="steps">
+<span class="label">04　/　PROOF STATE</span>
+<h2>跟着 Lean 读每一个 goal</h2>
+<p><code>by</code> 后的每条 tactic 都作用于当前 proof state。读状态时先看 <b>⊢</b> 右边还需要证明什么，再看上方有哪些条件可用。以下浅色框摘自 <code>trace_state</code>，省略了类型实例和重复的条件。</p>
+<pre class="goal">A O B : V
+h : ∠ A O B = π / 2
+⊢ dist A B ^ 2 = dist A O ^ 2 + dist B O ^ 2</pre>
+<article>
+<h3>1　把直角转换为可代入的等式</h3>
+<pre>have hperp : ⟪A - O, B - O⟫ = 0 :=
+  (inner_eq_zero_iff_angle_eq_pi_div_two (A - O) (B - O)).mpr h</pre>
+<p><code>have</code> 引入一个需要当场证明的中间结论。Mathlib 的这条定理给出“内积为零 ↔ 夹角为 π/2”。对于 <code>P ↔ Q</code>，<code>.mpr</code> 从 Q 推出 P，<code>.mp</code> 从 P 推出 Q。手里已有右边的 h，所以选 <code>.mpr</code>。</p>
+<p>点的夹角按定义就是从 O 出发的两个向量的夹角。在 V 中，点之差可以直接按向量减法计算，因此 Lean 能将 h 与这条定理的右侧匹配。现在多了 hperp，原 goal 保持不变。</p>
+<pre class="goal">hperp : ⟪A - O, B - O⟫ = 0
+⊢ dist A B ^ 2 = dist A O ^ 2 + dist B O ^ 2</pre>
+</article>
+<article>
+<h3>2　把距离改写为长度</h3>
+<pre>rw [dist_eq_norm, dist_eq_norm, dist_eq_norm]</pre>
+<p><code>rw</code> 使用已证明的等式替换目标中的表达式。<code>dist_eq_norm</code> 给出 dist X Y = ‖X − Y‖。三次改写分别匹配 AB、AO 和 BO，得到：</p>
+<pre class="goal">⊢ ‖A - B‖ ^ 2 = ‖A - O‖ ^ 2 + ‖B - O‖ ^ 2</pre>
+</article>
+<article>
+<h3>3　让左边也出现同一对向量</h3>
+<pre>rw [← sub_sub_sub_cancel_right A B O]</pre>
+<p>这条等式通常把 (A − O) − (B − O) 化简为 A − B。这里加 <code>←</code> 反向使用它。表达式变长了，但下一步展开时就会出现 hperp 中的内积。Lean 中减法向左结合，下面的 A − O − (B − O) 等于 (A − O) − (B − O)。</p>
+<pre class="goal">⊢ ‖A - O - (B - O)‖ ^ 2 = ‖A - O‖ ^ 2 + ‖B - O‖ ^ 2</pre>
+</article>
+<article>
+<h3>4　展开长度平方</h3>
+<pre>rw [norm_sub_sq_real]</pre>
+<p>这条 Mathlib 恒等式完成第 02 节的内积展开，适用于任意两个实内积空间中的向量。对照等号两侧，左边多出的正是交叉项。</p>
+<pre class="goal">⊢ ‖A - O‖ ^ 2 - 2 * ⟪A - O, B - O⟫ + ‖B - O‖ ^ 2 = ‖A - O‖ ^ 2 + ‖B - O‖ ^ 2</pre>
+</article>
+<article>
+<h3>5　代入零，关闭 goal</h3>
+<pre>rw [hperp, mul_zero, sub_zero]</pre>
+<p>下面用 a、b 简写两条直角边长。每个箭头对应方括号中的一条规则：</p>
+<pre class="goal">a² − 2 ⟪u, v⟫ + b²
+  → a² − 2 × 0 + b²    hperp
+  → a² − 0 + b²        mul_zero
+  → a² + b²            sub_zero</pre>
+<p>左右两边现在完全相同。<code>rw</code> 最后会尝试用自反性结束证明，此处成功，Infoview 显示 <b>No goals</b>。整个过程中我们调用了直角与内积的等价关系和一般的平方展开公式，没有直接引用现成的勾股定理。</p>
+</article>
+</section>
+<section id="run">
+<span class="label">05　/　动手复现</span>
+<h2>在 VS Code 里观察证明</h2>
+<p>本机已配置 elan、Lean 4.37.1、Lake、Mathlib 和 VS Code 的 <code>leanprover.lean4</code> 扩展。elan 根据 <code>lean-toolchain</code> 选择版本，Lake 按 <code>lake-manifest.json</code> 解析依赖。请在项目根目录运行：</p>
+<pre>lean --version
+lake exe cache get Mathlib.Geometry.Euclidean.Angle.Unoriented.Affine
+lake build
+lake env lean .\Pythagoras.lean
+code .</pre>
+<p>第二行下载所需的预编译模块，已有缓存时可以跳过。第三行构建整个项目，第四行单独检查证明文件。打开文件后，把光标放在每条 <code>rw</code> 的右方，查看 Lean Infoview。若面板未出现，在命令面板搜索 <code>Lean 4: Toggle Infoview</code>。</p>
+<p><b>练习：</b>在最后一行 <code>rw</code> 前插入一行同样缩进的 <code>trace_state</code>，保存后运行第四条命令。再临时把最后一行改成 <code>rw [hperp]</code>，观察 <code>unsolved goals</code>。此时内积已经替换为零，但还需要处理乘零和减零。恢复原来的三条规则即可。</p>
+<h3>Lean 如何确认这份证明成立</h3>
+<p>Lean 把命题看作类型，把证明看作具有这个类型的项（proof term）。每条 tactic 帮助构造这个项。比如 hperp 的值由 <code>.mpr h</code> 给出，后面的改写用等式把新目标的证明转换回原目标的证明。最后 kernel 检查整个 proof term 的类型是否与声明一致。</p>
+<p>文件末尾的 <code>#print axioms</code> 还会列出定理直接或间接依赖的公理。本次输出为：</p>
+<pre>'LearnLean.pythagoras' depends on axioms: [propext, Classical.choice, Quot.sound]</pre>
+<p>三项分别是命题外延性、经典选择公理和商类型的相容性公理。列表中没有 <code>sorryAx</code>，说明这份证明没有依赖 <code>sorry</code> 占位。仍需由读者核对定理声明是否表达了想证明的几何命题。</p>
+</section>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const buttons = document.querySelectorAll('button');
+buttons.forEach((button,i) => button.addEventListener('click', () => {
+  const x = [168,96,24][i], y = i === 1 ? 24 : 168 - 72*Math.sqrt(3);
+  el('legs').setAttribute('d',`M${x} ${y}L96 168H288`);
+  el('hyp').setAttribute('d',`M${x} ${y}L288 168`);
+  el('mark').style.display = i === 1 ? '' : 'none';
+  el('B').setAttribute('x',x-6);
+  el('B').setAttribute('y',y-7);
+  el('b').setAttribute('x',(x+96)/2 - 55);
+  el('c').setAttribute('x',(x+288)/2+8);
+  el('c').textContent = ['c = √13','c = 5','c = √37'][i];
+  document.querySelector('output').textContent = ['c² = 16 + 9 − 12 = 13','c² = 16 + 9 − 0 = 25','c² = 16 + 9 + 12 = 37'][i];
+  buttons.forEach(b => b.setAttribute('aria-pressed',String(b === button)));
+}));
+</script>
+</body>
+</html>
