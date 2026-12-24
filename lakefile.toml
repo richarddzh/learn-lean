@@ -1,5 +1,5 @@
 name = "learn-lean"
-defaultTargets = ["Pythagoras"]
+defaultTargets = ["Pythagoras", "Elementary"]
 
 [[require]]
 name = "mathlib"
@@ -8,3 +8,6 @@ rev = "v4.37.1"
 
 [[lean_lib]]
 name = "Pythagoras"
+
+[[lean_lib]]
+name = "Elementary"

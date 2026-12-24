@@ -34,14 +34,14 @@ summary{cursor:pointer;font-weight:600}
 </head>
 <body>
 <main>
-<nav><strong>LEAN 4　/　几何证明</strong><span><a href="#source">源码</a>　<a href="#steps">逐步推导</a>　<a href="#run">本地运行</a></span></nav>
+<nav><strong>LEAN 4　/　几何证明</strong><span><a href="#elementary">初等几何</a>　<a href="#inner">内积证明</a>　<a href="#run">本地运行</a></span></nav>
 <header>
 <div>
 <span class="label">01　/　PYTHAGORAS</span>
 <h1>勾股定理</h1>
 <div class="formula">c² = a² + b²</div>
 <p>在三角形 AOB 中，若 O 处的夹角为 90°，则斜边 AB 的平方等于两条直角边 OA、OB 的平方和。</p>
-<p>证明的关键在于展开 AB 的长度平方。展开式里有一项取决于两条边的夹角。直角条件恰好让这一项等于零。</p>
+<p>先从 O 向 AB 作高，利用相似三角形证明。再对照内积证明，看同一个结论如何从不同的前提出发得到。</p>
 <small>Lean 4.37.1　·　Mathlib v4.37.1　·　已通过 Lean 检查</small>
 </div>
 <figure>
@@ -62,8 +62,56 @@ summary{cursor:pointer;font-weight:600}
 </figcaption>
 </figure>
 </header>
-<section>
-<span class="label">02　/　数学思路</span>
+<section id="elementary">
+<span class="label">02 A　/　初等欧氏几何</span>
+<h2>从直角顶点向斜边作高</h2>
+<div class="row">
+<figure>
+<svg viewBox="0 0 360 220" role="img" aria-label="直角三角形 AOB，O 在上方，垂足 H 把斜边 AB 分为 AH 和 HB 两段">
+<path d="M20 184L224.8 30.4V184Z" fill="#d0e9df" stroke="#00766a" stroke-width="2"/>
+<path d="M224.8 30.4L340 184H224.8Z" fill="#f9e5ce" stroke="#ad5024" stroke-width="2"/>
+<path d="M224.8 30.4V184M210.4 41.2l10.8 14.4 14.4-10.8M211 184v-13.8h13.8" fill="none" stroke="#173844" stroke-width="2"/>
+<path d="M54 184A34 34 0 0 0 47.2 163.6M312 184A28 28 0 0 1 323.2 161.6" fill="none" stroke="#173844" stroke-width="1.5"/>
+<text x="10" y="204">A</text><text x="218" y="21">O</text><text x="218" y="204">H</text><text x="334" y="204">B</text>
+<text x="106" y="103">a</text><text x="293" y="103">b</text>
+<text x="114" y="204" fill="#00695e">p</text><text x="279" y="204" fill="#99431c">q</text>
+</svg>
+<figcaption>图中把 AB 放在水平位置。记 AO = a，BO = b，AB = c，AH = p，HB = q。H 在 A、B 之间，故 p + q = c。</figcaption>
+</figure>
+<div style="flex:1 1 320px">
+<p><b>看 A 端。</b>△AOB 与 △AHO 都有直角，又共用 A 处的角。按 AA 判定，两三角形相似。按顶点顺序，A 对应 A，O 对应 H，B 对应 O。大三角形的斜边 AB 对应小三角形的斜边 AO。</p>
+<p>所以 AO / AB = AH / AO，交叉相乘得 <b>a² = p c</b>。</p>
+<p><b>看 B 端。</b>同理，△BOA 与 △BHO 相似。BO / BA = BH / BO，因此 <b>b² = q c</b>。</p>
+</div>
+</div>
+<pre class="goal">a² + b² = p c + q c = (p + q)c = c · c = c²</pre>
+<p>这条推导只比较边长比例。AA 相似可以沿《几何原本》第六卷命题 4 的路线，用平行线和比例理论建立，无需先知道勾股定理。这里没有使用坐标、向量、余弦或平面距离公式。</p>
+<h3>Lean 从哪里开始检查</h3>
+<p><a href="Elementary.lean">Elementary.lean</a> 只导入实数基础模块。<code>Geometry</code> 将所用的初等几何事实列为参数。<code>g.right A O B</code> 表示以 O 为直角顶点的非退化三角形，<code>g.between A H B</code> 表示 H 严格位于 A、B 之间。</p>
+<p><code>altitude</code> 给出垂足及两个小直角三角形；<code>same_angle</code> 表达同一条射线所成的角相同；<code>aa</code> 给出任意两个直角三角形有一个对应锐角相等时的边长比例，用交叉乘积书写。<code>segment_add</code> 给出线段相加，其余三条规则允许调换端点。</p>
+<p><b>证明范围：</b>Lean 检查了从这些前提到勾股定理的推导。这里没有从欧几里得五条公设构建平面，也没有在文件内证明作高和 AA 相似。<code>#print axioms</code> 不会列出参数中的假设，必须同时阅读 <code>Geometry</code>。</p>
+<h3>先证明一条直角边的平方关系</h3>
+<pre>public theorem leg_sq (t : g.right A O B) (inside : g.between A H B)
+    (small : g.right A H O) : g.d A O ^ 2 = g.d A H * g.d A B := by
+  rw [sq]
+  exact g.aa t small (g.same_angle inside t)</pre>
+<p><code>rw [sq]</code> 将平方写成两个相同因子的乘积。<code>g.aa</code> 的一般结论为 AO · XZ = XY · AB。把第二个三角形 XYZ 取为 AHO，XZ 就是 AO，XY 就是 AH。<code>exact</code> 表示这条结论恰好与当前 goal 一致。直角边的平方关系由此推出。</p>
+<h3>同一条引理用两次</h3>
+<pre>public theorem pythagoras (t : g.right A O B) :
+    g.d A B ^ 2 = g.d A O ^ 2 + g.d B O ^ 2 := by
+  obtain ⟨H, inside, left, right⟩ := g.altitude t
+  have ha := leg_sq g t inside left
+  have hb := leg_sq g (g.right_symm t) (g.between_symm inside) right
+  rw [g.length_symm A B, g.length_symm H B] at hb
+  rw [ha, hb, ← add_mul, g.segment_add inside, sq]</pre>
+<p><code>obtain</code> 取出垂足 H、位置关系和两个小三角形的直角条件。第一次使用 <code>leg_sq</code> 得到 ha，交换 A、B 后再次使用得到 hb。<code>at hb</code> 只改写 hb，把 BA 和 BH 分别换成 AB 和 HB。此时的状态简写如下：</p>
+<pre class="goal">ha : AO² = AH · AB
+hb : BO² = HB · AB
+⊢ AB² = AO² + BO²</pre>
+<p>最后一行先代入 ha 和 hb，再用 <code>← add_mul</code> 提取公因子 AB。用线段相加把 AH + HB 换成 AB，最后 <code>sq</code> 将左侧也改写成 AB · AB，目标关闭。</p>
+</section>
+<section id="inner">
+<span class="label">02 B　/　实内积空间</span>
 <h2>把三条边写成两个向量</h2>
 <p>记 <b>u = A − O</b>、<b>v = B − O</b>。从 B 出发，先退回 O，再走到 A，位移就是 −v + u。因此 BA 的长度为 ‖u − v‖，与 AB 的长度相同。双竖线表示向量的长度，⟪u, v⟫ 表示实内积。</p>
 <pre class="goal">c² = ‖u − v‖²
@@ -154,7 +202,7 @@ h : ∠ A O B = π / 2
 <section id="run">
 <span class="label">05　/　动手复现</span>
 <h2>在 VS Code 里观察证明</h2>
-<p>本机已配置 elan、Lean 4.37.1、Lake、Mathlib 和 VS Code 的 <code>leanprover.lean4</code> 扩展。elan 根据 <code>lean-toolchain</code> 选择版本，Lake 按 <code>lake-manifest.json</code> 解析依赖。请在项目根目录运行：</p>
+<p>本机已配置 elan、Lean 4.37.1、Lake、Mathlib 和 VS Code 的 <code>leanprover.lean4</code> 扩展。elan 根据 <code>lean-toolchain</code> 选择版本，Lake 按 <code>lake-manifest.json</code> 解析依赖。要单独检查初等几何证明，运行 <code>lake env lean .\Elementary.lean</code>。以下命令在项目根目录执行：</p>
 <pre>lean --version
 lake exe cache get Mathlib.Geometry.Euclidean.Angle.Unoriented.Affine
 lake build
